@@ -1,228 +1,434 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
+
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>管理员 · 班级座位表</title>
-<script src="shared.js"></script>
-<script src="sync.js"></script>
-<style>
-:root {
-  --color-bg: #f5f3ef; --color-surface: #fff; --color-text: #2c2c2c;
-  --color-text-secondary: #6b6b6b; --color-border: #e0dcd5;
-  --color-accent: #4a7c96; --color-accent-hover: #3a6678; --color-danger: #b05050;
-  --group-1: #e8f0f8; --group-1-border: #b0cce5;
-  --group-2: #f0e8f4; --group-2-border: #c9b3d6;
-  --group-3: #e8f4ed; --group-3-border: #a8d4ba;
-  --group-4: #fdf2e0; --group-4-border: #e8c97a;
-  --group-5: #fce8e6; --group-5-border: #f0b4ac;
-  --shadow-sm: 0 1px 3px rgba(0,0,0,0.08); --shadow-md: 0 2px 8px rgba(0,0,0,0.1);
-  --font-sans: "PingFang SC","Microsoft YaHei","Helvetica Neue",sans-serif;
-}
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { font-size: 16px; }
-body { font-family: var(--font-sans); background: var(--color-bg); color: var(--color-text); min-height: 100vh; line-height: 1.5; }
-#app { max-width: 900px; margin: 0 auto; padding: 20px 16px 40px; display: flex; flex-direction: column; gap: 18px; }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>管理员 · 班级座位表</title>
+  <script src="shared.js"></script>
+  <script src="sync.js"></script>
+  <style>
+    :root {
+      --color-bg: #f5f3ef;
+      --color-surface: #fff;
+      --color-text: #2c2c2c;
+      --color-text-secondary: #6b6b6b;
+      --color-border: #e0dcd5;
+      --color-accent: #4a7c96;
+      --color-accent-hover: #3a6678;
+      --color-danger: #b05050;
+      --group-1: #e8f0f8;
+      --group-1-border: #b0cce5;
+      --group-2: #f0e8f4;
+      --group-2-border: #c9b3d6;
+      --group-3: #e8f4ed;
+      --group-3-border: #a8d4ba;
+      --group-4: #fdf2e0;
+      --group-4-border: #e8c97a;
+      --group-5: #fce8e6;
+      --group-5-border: #f0b4ac;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+      --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.1);
+      --font-sans: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+    }
 
-.card { background: var(--color-surface); border-radius: 14px; box-shadow: var(--shadow-sm); padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
-.card h2 { font-size: 1.05rem; font-weight: 700; }
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-/* 登录门 */
-.login-box { max-width: 360px; margin: 8vh auto 0; align-items: center; text-align: center; }
-.login-box input { width: 100%; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 8px; font-size: 1rem; font-family: inherit; outline: none; text-align: center; }
-.login-box input:focus { border-color: var(--color-accent); }
-.login-err { color: var(--color-danger); font-size: 0.85rem; min-height: 1.2em; }
+    html {
+      font-size: 16px;
+    }
 
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 8px 16px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); color: var(--color-text); font-size: 0.9rem; font-family: inherit; cursor: pointer; transition: all 0.15s; white-space: nowrap; user-select: none; }
-.btn:hover { background: #f8f7f4; border-color: #c5bfb2; }
-.btn.primary { background: var(--color-accent); color: #fff; border-color: var(--color-accent); }
-.btn.primary:hover { background: var(--color-accent-hover); }
-.btn.active { background: var(--color-accent); color: #fff; border-color: var(--color-accent); }
-.btn.danger { color: var(--color-danger); }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-bg);
+      color: var(--color-text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
 
-.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.toolbar label { font-size: 0.85rem; font-weight: 600; }
-input[type="date"] { padding: 7px 11px; border: 1px solid var(--color-border); border-radius: 8px; font-size: 0.9rem; font-family: inherit; background: var(--color-surface); color: var(--color-text); outline: none; }
+    #app {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 20px 16px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
 
-/* 编辑网格(标准坐标:第5组→第1组 左到右;第1排在上) */
-.edit-grid { display: grid; grid-template-columns: auto repeat(5, 1fr); gap: 8px; }
-.edit-grid .row-label, .edit-grid .col-label { display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 600; color: var(--color-text-secondary); }
-.edit-grid .corner { }
-.cell { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 10px; border: 2px solid transparent; min-height: 62px; }
-.cell.g1 { background: var(--group-1); border-color: var(--group-1-border); }
-.cell.g2 { background: var(--group-2); border-color: var(--group-2-border); }
-.cell.g3 { background: var(--group-3); border-color: var(--group-3-border); }
-.cell.g4 { background: var(--group-4); border-color: var(--group-4-border); }
-.cell.g5 { background: var(--group-5); border-color: var(--group-5-border); }
-.cell input { width: 100%; padding: 4px 6px; border: 1px solid rgba(0,0,0,0.12); border-radius: 6px; font-size: 0.8rem; font-family: inherit; text-align: center; background: rgba(255,255,255,0.7); outline: none; }
-.cell input:focus { background: #fff; border-color: var(--color-accent); }
-.cell .hint { font-size: 0.65rem; color: #999; text-align: center; }
+    .card {
+      background: var(--color-surface);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
 
-.hint-text { font-size: 0.82rem; color: var(--color-text-secondary); }
-.hint-text code { background: #f0efeb; padding: 1px 6px; border-radius: 4px; font-size: 0.8rem; }
+    .card h2 {
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
 
-.footer { text-align: center; font-size: 0.75rem; color: #bbb; }
-.footer a { color: #999; }
-</style>
+    /* 登录门 */
+    .login-box {
+      max-width: 360px;
+      margin: 8vh auto 0;
+      align-items: center;
+      text-align: center;
+    }
+
+    .login-box input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      font-size: 1rem;
+      font-family: inherit;
+      outline: none;
+      text-align: center;
+    }
+
+    .login-box input:focus {
+      border-color: var(--color-accent);
+    }
+
+    .login-err {
+      color: var(--color-danger);
+      font-size: 0.85rem;
+      min-height: 1.2em;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 8px 16px;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      background: var(--color-surface);
+      color: var(--color-text);
+      font-size: 0.9rem;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .btn:hover {
+      background: #f8f7f4;
+      border-color: #c5bfb2;
+    }
+
+    .btn.primary {
+      background: var(--color-accent);
+      color: #fff;
+      border-color: var(--color-accent);
+    }
+
+    .btn.primary:hover {
+      background: var(--color-accent-hover);
+    }
+
+    .btn.active {
+      background: var(--color-accent);
+      color: #fff;
+      border-color: var(--color-accent);
+    }
+
+    .btn.danger {
+      color: var(--color-danger);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .toolbar label {
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    input[type="date"] {
+      padding: 7px 11px;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      background: var(--color-surface);
+      color: var(--color-text);
+      outline: none;
+    }
+
+    /* 编辑网格(标准坐标:第5组→第1组 左到右;第1排在上) */
+    .edit-grid {
+      display: grid;
+      grid-template-columns: auto repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    .edit-grid .row-label,
+    .edit-grid .col-label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--color-text-secondary);
+    }
+
+    .cell {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 8px;
+      border-radius: 10px;
+      border: 2px solid transparent;
+      min-height: 62px;
+    }
+
+    .cell.g1 {
+      background: var(--group-1);
+      border-color: var(--group-1-border);
+    }
+
+    .cell.g2 {
+      background: var(--group-2);
+      border-color: var(--group-2-border);
+    }
+
+    .cell.g3 {
+      background: var(--group-3);
+      border-color: var(--group-3-border);
+    }
+
+    .cell.g4 {
+      background: var(--group-4);
+      border-color: var(--group-4-border);
+    }
+
+    .cell.g5 {
+      background: var(--group-5);
+      border-color: var(--group-5-border);
+    }
+
+    .cell input {
+      width: 100%;
+      padding: 4px 6px;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-family: inherit;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.7);
+      outline: none;
+    }
+
+    .cell input:focus {
+      background: #fff;
+      border-color: var(--color-accent);
+    }
+
+    .cell .hint {
+      font-size: 0.65rem;
+      color: #999;
+      text-align: center;
+    }
+
+    .hint-text {
+      font-size: 0.82rem;
+      color: var(--color-text-secondary);
+    }
+
+    .hint-text code {
+      background: #f0efeb;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 0.8rem;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 0.75rem;
+      color: #bbb;
+    }
+
+    .footer a {
+      color: #999;
+    }
+  </style>
 </head>
+
 <body>
 
-<div id="app">
-  <!-- 登录门 -->
-  <div class="card login-box" id="loginBox">
-    <h2>🔐 管理员登录</h2>
-    <input type="password" id="pwdInput" placeholder="请输入密码" autocomplete="current-password">
-    <div class="login-err" id="loginErr"></div>
-    <button class="btn primary" id="btnLogin">进入</button>
-    <div class="hint-text"><a href="index.html">← 返回查看座位表</a></div>
-  </div>
-
-  <!-- 编辑面板(登录后显示) -->
-  <div id="editor" style="display:none;flex-direction:column;gap:18px;">
-    <div class="card">
-      <h2>⚙ 起始日期</h2>
-      <div class="toolbar">
-        <label for="semesterStartInput">学期开始日期（第 1 周）</label>
-        <input type="date" id="semesterStartInput">
-      </div>
-      <div class="hint-text">每周换一次座位；起始日期所在那周为「第 1 周」，显示初始座位表。</div>
+  <div id="app">
+    <!-- 登录门 -->
+    <div class="card login-box" id="loginBox">
+      <h2>🔐 管理员登录</h2>
+      <input type="password" id="pwdInput" placeholder="请输入密码" autocomplete="current-password">
+      <div class="login-err" id="loginErr"></div>
+      <button class="btn primary" id="btnLogin">进入</button>
+      <div class="hint-text"><a href="index.html">← 返回查看座位表</a></div>
     </div>
 
-    <div class="card">
-      <h2>🪑 初始座位表（标准坐标）</h2>
-      <div class="toolbar">
-        <label>版本：</label>
-        <button class="btn" id="btnVer1">V1（含鲁唐扬真）</button>
-        <button class="btn" id="btnVer2">V2（不含鲁唐扬真）</button>
-        <span style="flex:1"></span>
-        <button class="btn danger" id="btnReset">重置本版本为默认</button>
+    <!-- 编辑面板(登录后显示) -->
+    <div id="editor" style="display:none;flex-direction:column;gap:18px;">
+      <div class="card">
+        <h2>⚙ 起始日期</h2>
+        <div class="toolbar">
+          <label for="semesterStartInput">学期开始日期（第 1 周）</label>
+          <input type="date" id="semesterStartInput">
+        </div>
+        <div class="hint-text">每周换一次座位；起始日期所在那周为「第 1 周」，显示初始座位表。</div>
       </div>
-      <div class="hint-text">每格输入「<code>名字1/名字2</code>」（单人只填一个名字）。留空 = 该桌为空。
-        这是<b>标准坐标</b>：第 1、5 组（及 V1 的第 4 组）显示时会下移一排；第 1 组第 4 排、第 2/4 组第 6 排为空桌/溢出桌，程序会按距离自动补位。</div>
-      <div class="edit-grid" id="editGrid"></div>
-      <div class="toolbar">
-        <button class="btn primary" id="btnSave">💾 保存</button>
-        <span class="hint-text" id="saveStatus"></span>
+
+      <div class="card">
+        <h2>🪑 初始座位表（标准坐标）</h2>
+        <div class="toolbar">
+          <label>版本：</label>
+          <button class="btn" id="btnVer1">V1（含鲁唐扬真）</button>
+          <button class="btn" id="btnVer2">V2（不含鲁唐扬真）</button>
+          <span style="flex:1"></span>
+          <button class="btn danger" id="btnReset">重置本版本为默认</button>
+        </div>
+        <div class="hint-text">每格输入「<code>名字1/名字2</code>」（单人只填一个名字）。留空 = 该桌为空。
+          这是<b>标准坐标</b>：第 1、5 组（及 V1 的第 4 组）显示时会下移一排；第 1 组第 4 排、第 2/4 组第 6 排为空桌/溢出桌，程序会按距离自动补位。</div>
+        <div class="edit-grid" id="editGrid"></div>
+        <div class="toolbar">
+          <button class="btn primary" id="btnSave">💾 保存</button>
+          <span class="hint-text" id="saveStatus"></span>
+        </div>
       </div>
+
+      <div class="footer"><a href="index.html">← 返回查看座位表</a></div>
     </div>
-
-    <div class="footer"><a href="index.html">← 返回查看座位表</a></div>
   </div>
-</div>
 
-<script>
-// 管理员密码的 SHA-256 摘要(不存明文)
-const ADMIN_PASSWORD_HASH = 'af366569a835e211843302153ae83369316f548246c98cea1eb4d4fa8bddf62a';
-let currentVersion = 1;
+  <script>
+    // 管理员密码的 SHA-256 摘要(不存明文)
+    const ADMIN_PASSWORD_HASH = 'af366569a835e211843302153ae83369316f548246c98cea1eb4d4fa8bddf62a';
+    let currentVersion = 1;
 
-async function sha256Hex(str) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-async function login() {
-  const pwd = document.getElementById('pwdInput').value;
-  if (!(window.crypto && crypto.subtle)) {
-    document.getElementById('loginErr').textContent = '当前环境不支持安全校验，请用部署地址或 npx serve 访问';
-    return;
-  }
-  const hash = await sha256Hex(pwd);
-  if (hash === ADMIN_PASSWORD_HASH) {
-    sessionStorage.setItem('seat-admin-auth', '1');
-    showEditor();
-  } else {
-    document.getElementById('loginErr').textContent = '密码错误';
-  }
-}
-
-function showEditor() {
-  document.getElementById('loginBox').style.display = 'none';
-  document.getElementById('editor').style.display = 'flex';
-  document.getElementById('semesterStartInput').value = formatDate(getSemesterStart());
-  renderEditor();
-}
-
-// 标准坐标下的可编辑形状(组 -> 标准最大排号),由 shared.js 的默认桌数据推导,与模型同源。
-function stdShape() {
-  return groupMaxRow(defaultInitialDesks(currentVersion));
-}
-
-function renderEditor() {
-  const shape = stdShape();
-  const desks = loadInitialDesks(currentVersion);
-  // 建立 (group,row) -> 桌 的查找
-  const map = {};
-  for (const d of desks) map[`${d.group},${d.row}`] = d;
-
-  const grid = document.getElementById('editGrid');
-  let html = '<div class="corner"></div>';
-  for (let g = NUM_GROUPS; g >= 1; g--) html += `<div class="col-label">第${g}组</div>`;
-  for (let r = 1; r <= NUM_ROWS; r++) {
-    html += `<div class="row-label">第${r}排</div>`;
-    for (let g = NUM_GROUPS; g >= 1; g--) {
-      const valid = r <= (shape[g] || 0);
-      if (!valid) { html += '<div class="cell" style="background:transparent;border:none;"></div>'; continue; }
-      const d = map[`${g},${r}`];
-      const val = d ? d.students.filter(Boolean).join('/') : '';
-      html += `<div class="cell g${g}"><input data-key="${g},${r}" value="${escapeAttr(val)}" placeholder="名字1/名字2"></div>`;
+    async function sha256Hex(str) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+      return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
     }
-  }
-  grid.innerHTML = html;
 
-  // 版本按钮高亮
-  document.getElementById('btnVer1').classList.toggle('active', currentVersion === 1);
-  document.getElementById('btnVer2').classList.toggle('active', currentVersion === 2);
-}
-
-function escapeAttr(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function saveEditor() {
-  const inputs = document.querySelectorAll('#editGrid input[data-key]');
-  const desks = [];
-  let hasEmptyName = false;
-  for (const inp of inputs) {
-    const [g, r] = inp.dataset.key.split(',').map(Number);
-    const raw = inp.value.trim();
-    if (!raw) continue; // 空 = 无桌
-    const parts = raw.split(/[/,，、\s]+/).filter(Boolean);
-    if (parts.length === 0) continue;
-    if (parts.length === 1) {
-      desks.push({ group: g, row: r, students: [parts[0], null] });
-    } else {
-      desks.push({ group: g, row: r, students: [parts[0], parts[1]] });
+    async function login() {
+      const pwd = document.getElementById('pwdInput').value;
+      if (!(window.crypto && crypto.subtle)) {
+        document.getElementById('loginErr').textContent = '当前环境不支持安全校验，请用部署地址或 npx serve 访问';
+        return;
+      }
+      const hash = await sha256Hex(pwd);
+      if (hash === ADMIN_PASSWORD_HASH) {
+        sessionStorage.setItem('seat-admin-auth', '1');
+        showEditor();
+      } else {
+        document.getElementById('loginErr').textContent = '密码错误';
+      }
     }
-  }
-  saveInitialDesks(currentVersion, desks);
-  document.getElementById('saveStatus').textContent = `已保存 V${currentVersion}（${desks.length} 桌）`;
-  syncPush();
-}
 
-async function init() {
-  try { await syncLoad(); } catch (e) {}
-
-  document.getElementById('btnLogin').addEventListener('click', login);
-  document.getElementById('pwdInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
-
-  document.getElementById('btnVer1').addEventListener('click', () => { currentVersion = 1; renderEditor(); });
-  document.getElementById('btnVer2').addEventListener('click', () => { currentVersion = 2; renderEditor(); });
-  document.getElementById('btnSave').addEventListener('click', saveEditor);
-  document.getElementById('btnReset').addEventListener('click', () => {
-    if (confirm(`确定重置 V${currentVersion} 为默认初始座位表吗？`)) {
-      localStorage.removeItem(initialKey(currentVersion));
+    function showEditor() {
+      document.getElementById('loginBox').style.display = 'none';
+      document.getElementById('editor').style.display = 'flex';
+      document.getElementById('semesterStartInput').value = formatDate(getSemesterStart());
       renderEditor();
-      document.getElementById('saveStatus').textContent = '已重置为默认（尚未推送到云端，请点保存）';
     }
-  });
-  document.getElementById('semesterStartInput').addEventListener('change', (e) => {
-    if (e.target.value) { setSemesterStart(new Date(e.target.value + 'T00:00:00')); syncPush(); }
-  });
 
-  if (sessionStorage.getItem('seat-admin-auth') === '1') showEditor();
-}
+    // 标准坐标下的可编辑形状(组 -> 标准最大排号),由 shared.js 的默认桌数据推导,与模型同源。
+    function stdShape() {
+      return groupMaxRow(defaultInitialDesks(currentVersion));
+    }
 
-document.addEventListener('DOMContentLoaded', init);
-</script>
+    function renderEditor() {
+      const shape = stdShape();
+      const desks = loadInitialDesks(currentVersion);
+      // 建立 (group,row) -> 桌 的查找
+      const map = {};
+      for (const d of desks) map[`${d.group},${d.row}`] = d;
+
+      const grid = document.getElementById('editGrid');
+      let html = '<div class="corner"></div>';
+      for (let g = NUM_GROUPS; g >= 1; g--) html += `<div class="col-label">第${g}组</div>`;
+      for (let r = 1; r <= NUM_ROWS; r++) {
+        html += `<div class="row-label">第${r}排</div>`;
+        for (let g = NUM_GROUPS; g >= 1; g--) {
+          const valid = r <= (shape[g] || 0);
+          if (!valid) { html += '<div class="cell" style="background:transparent;border:none;"></div>'; continue; }
+          const d = map[`${g},${r}`];
+          const val = d ? d.students.filter(Boolean).join('/') : '';
+          html += `<div class="cell g${g}"><input data-key="${g},${r}" value="${escapeAttr(val)}" placeholder="名字1/名字2"></div>`;
+        }
+      }
+      grid.innerHTML = html;
+
+      // 版本按钮高亮
+      document.getElementById('btnVer1').classList.toggle('active', currentVersion === 1);
+      document.getElementById('btnVer2').classList.toggle('active', currentVersion === 2);
+    }
+
+    function escapeAttr(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function saveEditor() {
+      const inputs = document.querySelectorAll('#editGrid input[data-key]');
+      const desks = [];
+      let hasEmptyName = false;
+      for (const inp of inputs) {
+        const [g, r] = inp.dataset.key.split(',').map(Number);
+        const raw = inp.value.trim();
+        if (!raw) continue; // 空 = 无桌
+        const parts = raw.split(/[/,，、\s]+/).filter(Boolean);
+        if (parts.length === 0) continue;
+        if (parts.length === 1) {
+          desks.push({ group: g, row: r, students: [parts[0], null] });
+        } else {
+          desks.push({ group: g, row: r, students: [parts[0], parts[1]] });
+        }
+      }
+      saveInitialDesks(currentVersion, desks);
+      document.getElementById('saveStatus').textContent = `已保存 V${currentVersion}（${desks.length} 桌）`;
+      syncPush();
+    }
+
+    async function init() {
+      try { await syncLoad(); } catch (e) { }
+
+      document.getElementById('btnLogin').addEventListener('click', login);
+      document.getElementById('pwdInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
+
+      document.getElementById('btnVer1').addEventListener('click', () => { currentVersion = 1; renderEditor(); });
+      document.getElementById('btnVer2').addEventListener('click', () => { currentVersion = 2; renderEditor(); });
+      document.getElementById('btnSave').addEventListener('click', saveEditor);
+      document.getElementById('btnReset').addEventListener('click', () => {
+        if (confirm(`确定重置 V${currentVersion} 为默认初始座位表吗？`)) {
+          localStorage.removeItem(initialKey(currentVersion));
+          renderEditor();
+          document.getElementById('saveStatus').textContent = '已重置为默认（尚未推送到云端，请点保存）';
+        }
+      });
+      document.getElementById('semesterStartInput').addEventListener('change', (e) => {
+        if (e.target.value) { setSemesterStart(new Date(e.target.value + 'T00:00:00')); syncPush(); }
+      });
+
+      if (sessionStorage.getItem('seat-admin-auth') === '1') showEditor();
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
 </body>
+
 </html>

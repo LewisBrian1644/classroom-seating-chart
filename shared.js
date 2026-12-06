@@ -40,6 +40,15 @@ const HOLIDAYS = [
   { from: '2026-10-01', to: '2026-10-09', name: '国庆' },
 ];
 
+// 座位表的最后一天（2027 年高考）。这一天之后不再显示座位表，改显示横幅。
+const CHART_END = '2027-06-08';
+const FAREWELL_TEXT = '你也在怀念L16吗';
+
+// 某天是否已经过了座位表的最后一天
+function isAfterChartEnd(date) {
+  return dayStart(date).getTime() > parseDateOnly(CHART_END).getTime();
+}
+
 // ============================================================================
 //  初始座位表(标准坐标)。group = 小组(1-5,固定不变),row = 该小组内的标准排号。
 //  students = [左, 右],单人则右侧为 null。

@@ -193,7 +193,7 @@ function render(weekNum) {
       const right = desk.students[1];
       const leftName = left ? esc(left) : '(空)';
       const rightName = right ? esc(right) : '(空)';
-      const leftCls = right === null ? ' alone' : '';
+      const leftCls = desk.special ? ' special' : (right === null ? ' alone' : '');
       const rightCls = right === null ? ' empty' : '';
       html += `<div class="desk" data-group="${g}">`
         + `<div class="student${leftCls}">${leftName}</div>`

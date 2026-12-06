@@ -206,8 +206,52 @@ function assignMinCost(costs) {
 }
 
 // ============================================================================
+//  靠窗规则：这 4 桌女生不坐靠窗（第 1 组），落到窗边就与第 2 组最近的普通桌交换
+// ============================================================================
+// 键与输入都用同一次 sort() 生成，避免手写名字顺序出错
+const SPECIAL_DESK_KEYS = new Set(
+  [
+    ['仝亚盈'],
+    ['周加灵', '隆竞瑶'],
+    ['杜卓航', '刘一诺'],
+    ['熊晨伊', '樊霖洁'],
+  ].map((pair) => pair.slice().sort().join('|'))
+);
+
+function isSpecialDesk(students) {
+  return SPECIAL_DESK_KEYS.has(students.filter(Boolean).slice().sort().join('|'));
+}
+
+// 特殊桌落到第 1 组（窗边）时，与第 2 组最近的普通桌互换位置
+function swapOutOfWindow(placement) {
+  const specials = [];
+  for (const [key, desk] of placement) {
+    if (desk.group === 1 && desk.special) specials.push({ key, desk });
+  }
+  const targets = [];
+  for (const [key, desk] of placement) {
+    if (desk.group === 2 && !desk.special) targets.push({ key, desk });
+  }
+
+  for (const { key, desk } of specials) {
+    let best = null;
+    for (const t of targets) {
+      const d = distance(desk.group, desk.actualRow, t.desk.group, t.desk.actualRow);
+      if (!best || d < best.d) best = { t, d };
+    }
+    if (!best) continue; // 第 2 组没有可换的普通桌（极端情况），放弃
+    const { t } = best;
+    const target = t.desk;
+    // 互换成对：特殊桌去第 2 组，普通桌去窗边
+    placement.set(t.key, { ...desk, group: 2, actualRow: target.actualRow });
+    placement.set(key, { ...target, group: 1, actualRow: desk.actualRow });
+    targets.splice(targets.indexOf(t), 1);
+  }
+}
+
+// ============================================================================
 //  主入口:给定周数,返回「实际座位表」的完整放置结果
-//  返回 Map: key = `${group},${actualRow}` -> { students, group, actualRow }
+//  返回 Map: key = `${group},${actualRow}` -> { students, group, actualRow, special }
 // ============================================================================
 function getActualSeating(weeks) {
   const std = standardPositions(weeks);
@@ -220,9 +264,9 @@ function getActualSeating(weeks) {
     const actualRow = stdToActualRow(d.group, d.stdRow);
     const key = `${d.group},${actualRow}`;
     if ((ACTUAL_ROWS[d.group] || []).includes(actualRow) && !placement.has(key)) {
-      placement.set(key, { students: d.students, group: d.group, actualRow });
+      placement.set(key, { students: d.students, group: d.group, actualRow, special: isSpecialDesk(d.students) });
     } else {
-      overflow.push({ ...d, actualRow });
+      overflow.push({ ...d, actualRow, special: isSpecialDesk(d.students) });
     }
   }
 
@@ -242,10 +286,13 @@ function getActualSeating(weeks) {
       const j = assign[i];
       if (j >= 0) {
         const e = empty[j];
-        placement.set(`${e.group},${e.row}`, { students: o.students, group: e.group, actualRow: e.row });
+        placement.set(`${e.group},${e.row}`, { students: o.students, group: e.group, actualRow: e.row, special: o.special });
       }
     });
   }
+
+  // 4) 靠窗规则：这 4 桌女生不坐窗边
+  swapOutOfWindow(placement);
 
   return placement;
 }

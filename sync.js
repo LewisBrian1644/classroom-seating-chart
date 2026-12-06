@@ -6,7 +6,7 @@
 
 const SYNC_API = '/api/state';
 // 键名与 shared.js 的 KEY_* 常量保持一致(shared.js 先于本文件加载)
-const SYNC_KEYS = [KEY_START, KEY_INITIAL_V1, KEY_INITIAL_V2, KEY_ACTIVE_VERSION];
+const SYNC_KEYS = [KEY_START, KEY_INITIAL, KEY_DATA_VERSION];
 
 async function syncLoad() {
   try {

@@ -91,14 +91,12 @@ input[type="date"] { padding: 7px 11px; border: 1px solid var(--color-border); b
     <div class="card">
       <h2>🪑 初始座位表（标准坐标）</h2>
       <div class="toolbar">
-        <label>版本：</label>
-        <button class="btn" id="btnVer1">V1（含鲁唐扬真）</button>
-        <button class="btn" id="btnVer2">V2（不含鲁唐扬真）</button>
+        <span class="hint-text">从左到右：第1组（窗）… 第5组（门）</span>
         <span style="flex:1"></span>
-        <button class="btn danger" id="btnReset">重置本版本为默认</button>
+        <button class="btn danger" id="btnReset">重置为默认</button>
       </div>
       <div class="hint-text">每格输入「<code>名字1/名字2</code>」（单人只填一个名字）。留空 = 该桌为空。
-        这是<b>标准坐标</b>：第 1、5 组（及 V1 的第 4 组）显示时会下移一排；第 1 组第 4 排、第 2/4 组第 6 排为空桌/溢出桌，程序会按距离自动补位。</div>
+        这是<b>标准坐标</b>：第 1、5 组显示时会下移一排（教室两侧第 1 排没有桌子），放不进教室形状的桌会按距离自动补位。</div>
       <div class="edit-grid" id="editGrid"></div>
       <div class="toolbar">
         <button class="btn primary" id="btnSave">💾 保存</button>
@@ -113,7 +111,6 @@ input[type="date"] { padding: 7px 11px; border: 1px solid var(--color-border); b
 <script>
 // 管理员密码的 SHA-256 摘要(不存明文)
 const ADMIN_PASSWORD_HASH = 'af366569a835e211843302153ae83369316f548246c98cea1eb4d4fa8bddf62a';
-let currentVersion = 1;
 
 async function sha256Hex(str) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
@@ -142,24 +139,24 @@ function showEditor() {
   renderEditor();
 }
 
-// 标准坐标下的可编辑形状(组 -> 标准最大排号),由 shared.js 的默认桌数据推导,与模型同源。
+// 标准坐标下的可编辑形状(组 -> 标准最大排号),与模型同源。
 function stdShape() {
-  return groupMaxRow(defaultInitialDesks(currentVersion));
+  return standardShape();
 }
 
 function renderEditor() {
   const shape = stdShape();
-  const desks = loadInitialDesks(currentVersion);
+  const desks = loadInitialDesks();
   // 建立 (group,row) -> 桌 的查找
   const map = {};
   for (const d of desks) map[`${d.group},${d.row}`] = d;
 
   const grid = document.getElementById('editGrid');
   let html = '<div class="corner"></div>';
-  for (let g = NUM_GROUPS; g >= 1; g--) html += `<div class="col-label">第${g}组</div>`;
+  for (let g = 1; g <= NUM_GROUPS; g++) html += `<div class="col-label">第${g}组</div>`;
   for (let r = 1; r <= NUM_ROWS; r++) {
     html += `<div class="row-label">第${r}排</div>`;
-    for (let g = NUM_GROUPS; g >= 1; g--) {
+    for (let g = 1; g <= NUM_GROUPS; g++) {
       const valid = r <= (shape[g] || 0);
       if (!valid) { html += '<div class="cell" style="background:transparent;border:none;"></div>'; continue; }
       const d = map[`${g},${r}`];
@@ -168,10 +165,6 @@ function renderEditor() {
     }
   }
   grid.innerHTML = html;
-
-  // 版本按钮高亮
-  document.getElementById('btnVer1').classList.toggle('active', currentVersion === 1);
-  document.getElementById('btnVer2').classList.toggle('active', currentVersion === 2);
 }
 
 function escapeAttr(s) {
@@ -179,9 +172,11 @@ function escapeAttr(s) {
 }
 
 function saveEditor() {
+  // 先取“当前生效”的起点：旧数据作废时这里会拿到新的默认日期
+  const startStr = formatDate(getSemesterStart());
+
   const inputs = document.querySelectorAll('#editGrid input[data-key]');
   const desks = [];
-  let hasEmptyName = false;
   for (const inp of inputs) {
     const [g, r] = inp.dataset.key.split(',').map(Number);
     const raw = inp.value.trim();
@@ -194,8 +189,9 @@ function saveEditor() {
       desks.push({ group: g, row: r, students: [parts[0], parts[1]] });
     }
   }
-  saveInitialDesks(currentVersion, desks);
-  document.getElementById('saveStatus').textContent = `已保存 V${currentVersion}（${desks.length} 桌）`;
+  saveInitialDesks(desks);          // 同时写上数据版本 → 旧数据作废
+  localStorage.setItem(KEY_START, startStr);
+  document.getElementById('saveStatus').textContent = `已保存（${desks.length} 桌）`;
   syncPush();
 }
 
@@ -205,12 +201,10 @@ async function init() {
   document.getElementById('btnLogin').addEventListener('click', login);
   document.getElementById('pwdInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
 
-  document.getElementById('btnVer1').addEventListener('click', () => { currentVersion = 1; renderEditor(); });
-  document.getElementById('btnVer2').addEventListener('click', () => { currentVersion = 2; renderEditor(); });
   document.getElementById('btnSave').addEventListener('click', saveEditor);
   document.getElementById('btnReset').addEventListener('click', () => {
-    if (confirm(`确定重置 V${currentVersion} 为默认初始座位表吗？`)) {
-      localStorage.removeItem(initialKey(currentVersion));
+    if (confirm('确定把初始座位表重置为内置默认表吗？')) {
+      localStorage.removeItem(KEY_INITIAL);
       renderEditor();
       document.getElementById('saveStatus').textContent = '已重置为默认（尚未推送到云端，请点保存）';
     }

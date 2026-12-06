@@ -13,6 +13,8 @@ async function syncLoad() {
     const res = await fetch(SYNC_API, { cache: 'no-store' });
     if (!res.ok) return false;
     const data = await res.json();
+    // 云端还是旧版数据（没有当前的数据版本标记）就整份忽略，避免把旧的起始日期/座位表拉回来
+    if (data[KEY_DATA_VERSION] !== DATA_VERSION) return false;
     let changed = false;
     for (const k of SYNC_KEYS) {
       if (data[k] != null) { localStorage.setItem(k, data[k]); changed = true; }

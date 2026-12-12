@@ -205,15 +205,18 @@ function render(weekNum) {
 
   // 信息栏
   let people = 0;
+  let fixedName = '';
   const singles = [];
   for (const [, d] of seating) {
     const names = d.students.filter(Boolean);
     people += names.length;
     if (names.length === 1) singles.push(esc(names[0]));
+    if (d.fixed && names.length) fixedName = esc(names[0]);
   }
   document.getElementById('infoBar').innerHTML = `
     <span>📅 学期开始：${formatDate(getSemesterStart())}</span>
     <span>📐 本周起始：${formatDate(date)}</span>
+    ${fixedName ? `<span class="badge fixed">📌 ${fixedName} 固定不动</span>` : ''}
     <span class="badge alone">👥 ${people} 人</span>
     <span class="badge alone">◎ 单人座：${singles.join('、') || '无'}</span>
   `;

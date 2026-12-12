@@ -129,12 +129,22 @@ function saveInitialDesks(desks) {
 }
 
 // ============================================================================
+//  固定桌：鲁唐扬真不参加轮换，永远坐在初始表里给他安排的那一格
+// ============================================================================
+const FIXED_STUDENT = '鲁唐扬真';
+
+function isFixedDesk(desk) {
+  return !!desk && Array.isArray(desk.students) && desk.students.filter(Boolean).includes(FIXED_STUDENT);
+}
+
+// ============================================================================
 //  小组回绕上限 = 该小组(同桌初始所在组)的标准最大排号
-//  由初始桌数据推导(管理员改表后自动更新)
+//  由初始桌数据推导(管理员改表后自动更新)；固定桌不参与回绕
 // ============================================================================
 function groupMaxRow(desks) {
   const max = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   for (const d of desks) {
+    if (isFixedDesk(d)) continue;
     if (d.row > max[d.group]) max[d.group] = d.row;
   }
   return max;
@@ -160,6 +170,8 @@ function standardPositions(weeks) {
   const desks = buildDesks();
   const maxRow = groupMaxRow(desks);
   return desks.map((d) => {
+    // 固定桌：留在初始那一格，不参加轮换
+    if (isFixedDesk(d)) return { ...d, group: d.group, stdRow: d.row, fixed: true };
     const g = ((d.group - 1 - weeks) % NUM_GROUPS + NUM_GROUPS) % NUM_GROUPS + 1;
     const m = maxRow[d.group] || 1;
     const r = ((d.row - 1 - weeks) % m + m) % m + 1;
@@ -230,7 +242,7 @@ function swapOutOfWindow(placement) {
   }
   const targets = [];
   for (const [key, desk] of placement) {
-    if (desk.group === 2 && !desk.special) targets.push({ key, desk });
+    if (desk.group === 2 && !desk.special && !desk.fixed) targets.push({ key, desk });
   }
 
   for (const { key, desk } of specials) {
@@ -259,8 +271,16 @@ function getActualSeating(weeks) {
   const placement = new Map();
   const overflow = [];
 
+  // 0) 固定桌先落位，把那一格占住（后面转到这里的桌子会变成溢出桌）
+  for (const d of std) {
+    if (!d.fixed) continue;
+    const actualRow = stdToActualRow(d.group, d.stdRow);
+    placement.set(`${d.group},${actualRow}`, { students: d.students, group: d.group, actualRow, special: false, fixed: true });
+  }
+
   // 1) 能落进实际形状的直接放，落不进的记为溢出
   for (const d of std) {
+    if (d.fixed) continue;
     const actualRow = stdToActualRow(d.group, d.stdRow);
     const key = `${d.group},${actualRow}`;
     if ((ACTUAL_ROWS[d.group] || []).includes(actualRow) && !placement.has(key)) {

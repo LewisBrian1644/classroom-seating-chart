@@ -96,7 +96,8 @@ input[type="date"] { padding: 7px 11px; border: 1px solid var(--color-border); b
         <button class="btn danger" id="btnReset">重置为默认</button>
       </div>
       <div class="hint-text">每格输入「<code>名字1/名字2</code>」（单人只填一个名字）。留空 = 该桌为空。
-        这是<b>标准坐标</b>：第 1、5 组显示时会下移一排（教室两侧第 1 排没有桌子），放不进教室形状的桌会按距离自动补位。</div>
+        这是<b>标准坐标</b>：第 1、5 组显示时会下移一排（教室两侧第 1 排没有桌子）；
+        第 2 组第 1 排固定给鲁唐扬真，所以第 2 组轮换时把<b>第 2 排当作第一排</b>。放不进教室形状的桌会按距离自动补位。</div>
       <div class="edit-grid" id="editGrid"></div>
       <div class="toolbar">
         <button class="btn primary" id="btnSave">💾 保存</button>

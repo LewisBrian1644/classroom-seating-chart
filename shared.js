@@ -163,27 +163,44 @@ function standardShape() {
 }
 
 // ============================================================================
+//  每个组「参与轮换」的排号区间
+//  固定桌占掉的格子不算：鲁唐扬真固定在(2,1)，第 2 组就在 2~6 排之间轮转，
+//  也就是把第 2 排当作第 1 排，不会转到第 1 排去撞他。
+// ============================================================================
+function groupRowRange(desks) {
+  const range = {};
+  for (const d of desks) {
+    if (isFixedDesk(d)) continue;
+    const r = range[d.group];
+    if (!r) range[d.group] = { min: d.row, max: d.row };
+    else {
+      if (d.row < r.min) r.min = d.row;
+      if (d.row > r.max) r.max = d.row;
+    }
+  }
+  return range;
+}
+
+// ============================================================================
 //  轮换:组 -1(从门往窗滚)、排 -1(往前移一排)
-//  排号按「小组」(同桌初始所在组)的回绕上限取模
+//  排号在该组「参与轮换」的区间里回绕
 // ============================================================================
 function standardPositions(weeks) {
   const desks = buildDesks();
-  const maxRow = groupMaxRow(desks);
+  const range = groupRowRange(desks);
   return desks.map((d) => {
     // 固定桌：留在初始那一格，不参加轮换
     if (isFixedDesk(d)) return { ...d, group: d.group, stdRow: d.row, fixed: true };
     const g = ((d.group - 1 - weeks) % NUM_GROUPS + NUM_GROUPS) % NUM_GROUPS + 1;
-    const m = maxRow[d.group] || 1;
-    const r = ((d.row - 1 - weeks) % m + m) % m + 1;
-    return { ...d, group: g, stdRow: r };
+    const rg = range[d.group] || { min: 1, max: 1 };
+    const span = rg.max - rg.min + 1;
+    const r = ((d.row - rg.min - weeks) % span + span) % span + rg.min;
+    return { ...d, group: g, stdRow: r, srcGroup: d.group };
   });
 }
 
-// 标准排 → 实际排（两侧的第 1 排没有桌子，整体下移一排）
-function stdToActualRow(group, stdRow) {
-  if (group === 1 || group === 5) return stdRow + 1;
-  return stdRow;
-}
+// 标准排 → 实际排的映射已改为「列内位次 → 该列第 n 个座位」（见 columnSeats / getActualSeating），
+// 两侧第 1 排没有桌子的情况由座位表本身表达，不再需要单独位移函数。
 
 // ============================================================================
 //  距离:两桌之间 = |组号差| + |排号差|
@@ -262,31 +279,58 @@ function swapOutOfWindow(placement) {
 }
 
 // ============================================================================
+//  每组的实际座位（按排号升序），并去掉固定桌占掉的那一格。
+//  桌子落座时看的是「列内位次」而不是绝对排号：这样第 2 组的第一个座位
+//  天然就是第 2 排，第 2 排就等于该组的「第一排」。
+// ============================================================================
+function columnSeats(desks) {
+  const fixedRows = {};
+  for (const d of desks) {
+    if (!isFixedDesk(d)) continue;
+    const ar = (ACTUAL_ROWS[d.group] || [])[d.row - 1];
+    if (ar != null) (fixedRows[d.group] = fixedRows[d.group] || []).push(ar);
+  }
+  const seats = {};
+  for (let g = 1; g <= NUM_GROUPS; g++) {
+    seats[g] = (ACTUAL_ROWS[g] || []).filter((r) => !(fixedRows[g] || []).includes(r));
+  }
+  return seats;
+}
+
+// ============================================================================
 //  主入口:给定周数,返回「实际座位表」的完整放置结果
-//  返回 Map: key = `${group},${actualRow}` -> { students, group, actualRow, special }
+//  返回 Map: key = `${group},${actualRow}` -> { students, group, actualRow, special, fixed }
 // ============================================================================
 function getActualSeating(weeks) {
+  const desks = buildDesks();
+  const range = groupRowRange(desks);
+  const seats = columnSeats(desks);
   const std = standardPositions(weeks);
 
   const placement = new Map();
   const overflow = [];
 
-  // 0) 固定桌先落位，把那一格占住（后面转到这里的桌子会变成溢出桌）
+  // 0) 固定桌先落位，把那一格占住
   for (const d of std) {
     if (!d.fixed) continue;
-    const actualRow = stdToActualRow(d.group, d.stdRow);
+    const actualRow = (ACTUAL_ROWS[d.group] || [])[d.row - 1];
+    if (actualRow == null) continue;
     placement.set(`${d.group},${actualRow}`, { students: d.students, group: d.group, actualRow, special: false, fixed: true });
   }
 
-  // 1) 能落进实际形状的直接放，落不进的记为溢出
+  // 1) 按「列内位次」落座；该列座位不够的，记为溢出交给补位
   for (const d of std) {
     if (d.fixed) continue;
-    const actualRow = stdToActualRow(d.group, d.stdRow);
-    const key = `${d.group},${actualRow}`;
-    if ((ACTUAL_ROWS[d.group] || []).includes(actualRow) && !placement.has(key)) {
-      placement.set(key, { students: d.students, group: d.group, actualRow, special: isSpecialDesk(d.students) });
+    const rg = range[d.srcGroup] || { min: d.row, max: d.row };
+    const idx = d.stdRow - rg.min;              // 0 = 这一列最靠前的位次
+    const col = seats[d.group] || [];
+    if (idx >= 0 && idx < col.length) {
+      const actualRow = col[idx];
+      placement.set(`${d.group},${actualRow}`, { students: d.students, group: d.group, actualRow, special: isSpecialDesk(d.students) });
     } else {
-      overflow.push({ ...d, actualRow, special: isSpecialDesk(d.students) });
+      // 概念位置放在该列最后一排之后，供「距离最小」补位使用
+      const last = col.length ? col[col.length - 1] : 0;
+      overflow.push({ ...d, actualRow: last + (idx - col.length + 1), special: isSpecialDesk(d.students) });
     }
   }
 

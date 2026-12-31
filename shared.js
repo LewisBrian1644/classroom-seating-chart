@@ -1,5 +1,5 @@
 // ============================================================================
-//  班级座位表 v3.0.0 — 共享核心逻辑
+//  班级座位表 v3.1.0 — 共享核心逻辑
 //  被 index.html(学生视图) 与 admin.html(管理员) 共同加载。
 //  纯逻辑 + localStorage 读写,不依赖 DOM。
 //
@@ -44,9 +44,16 @@ const HOLIDAYS = [
 const CHART_END = '2027-06-08';
 const FAREWELL_TEXT = '你也在怀念L16吗';
 
+// 预先把日期字符串转成时间戳，避免每次判断都重新解析
+const HOLIDAY_RANGES = HOLIDAYS.map((h) => ({
+  from: parseDateOnly(h.from).getTime(),
+  to: parseDateOnly(h.to).getTime(),
+}));
+const CHART_END_MS = parseDateOnly(CHART_END).getTime();
+
 // 某天是否已经过了座位表的最后一天
 function isAfterChartEnd(date) {
-  return dayStart(date).getTime() > parseDateOnly(CHART_END).getTime();
+  return dayStart(date).getTime() > CHART_END_MS;
 }
 
 // ============================================================================
@@ -94,9 +101,9 @@ function INITIAL_DESKS() {
   ];
 }
 
-// 全部桌(不再有固定桌)
+// 全部桌（含固定桌；固定桌在轮换时会保持原位）
 function buildDesks() {
-  return loadInitialDesks().map((d, i) => ({ ...d, id: i }));
+  return loadInitialDesks().map((d) => ({ ...d }));
 }
 
 // ============================================================================
@@ -135,6 +142,12 @@ const FIXED_STUDENT = '鲁唐扬真';
 
 function isFixedDesk(desk) {
   return !!desk && Array.isArray(desk.students) && desk.students.filter(Boolean).includes(FIXED_STUDENT);
+}
+
+// 固定桌那一格对应的实际排号。标准排号 -> 该列第 n 个座位；如果那一格在教室里没有座位，返回 undefined。
+function fixedSeatRow(group, row) {
+  const list = ACTUAL_ROWS[group] || [];
+  return list[row - 1];
 }
 
 // ============================================================================
@@ -185,9 +198,8 @@ function groupRowRange(desks) {
 //  轮换:组 -1(从门往窗滚)、排 -1(往前移一排)
 //  排号在该组「参与轮换」的区间里回绕
 // ============================================================================
-function standardPositions(weeks) {
-  const desks = buildDesks();
-  const range = groupRowRange(desks);
+// 对一组桌做轮换（固定桌保持原位）。range 由 groupRowRange 给出，可复用以避免重复计算。
+function rotateDesks(desks, range, weeks) {
   return desks.map((d) => {
     // 固定桌：留在初始那一格，不参加轮换
     if (isFixedDesk(d)) return { ...d, group: d.group, stdRow: d.row, fixed: true };
@@ -197,6 +209,11 @@ function standardPositions(weeks) {
     const r = ((d.row - rg.min - weeks) % span + span) % span + rg.min;
     return { ...d, group: g, stdRow: r, srcGroup: d.group };
   });
+}
+
+function standardPositions(weeks) {
+  const desks = buildDesks();
+  return rotateDesks(desks, groupRowRange(desks), weeks);
 }
 
 // 标准排 → 实际排的映射已改为「列内位次 → 该列第 n 个座位」（见 columnSeats / getActualSeating），
@@ -287,7 +304,7 @@ function columnSeats(desks) {
   const fixedRows = {};
   for (const d of desks) {
     if (!isFixedDesk(d)) continue;
-    const ar = (ACTUAL_ROWS[d.group] || [])[d.row - 1];
+    const ar = fixedSeatRow(d.group, d.row);
     if (ar != null) (fixedRows[d.group] = fixedRows[d.group] || []).push(ar);
   }
   const seats = {};
@@ -305,7 +322,7 @@ function getActualSeating(weeks) {
   const desks = buildDesks();
   const range = groupRowRange(desks);
   const seats = columnSeats(desks);
-  const std = standardPositions(weeks);
+  const std = rotateDesks(desks, range, weeks);
 
   const placement = new Map();
   const overflow = [];
@@ -313,7 +330,7 @@ function getActualSeating(weeks) {
   // 0) 固定桌先落位，把那一格占住
   for (const d of std) {
     if (!d.fixed) continue;
-    const actualRow = (ACTUAL_ROWS[d.group] || [])[d.row - 1];
+    const actualRow = fixedSeatRow(d.group, d.row);
     if (actualRow == null) continue;
     placement.set(`${d.group},${actualRow}`, { students: d.students, group: d.group, actualRow, special: false, fixed: true });
   }
@@ -400,8 +417,8 @@ function rotationDate(k, start) {
 // 日期是否落在假期里
 function inHoliday(date) {
   const t = dayStart(date).getTime();
-  for (const h of HOLIDAYS) {
-    if (t >= parseDateOnly(h.from).getTime() && t <= parseDateOnly(h.to).getTime()) return true;
+  for (const h of HOLIDAY_RANGES) {
+    if (t >= h.from && t <= h.to) return true;
   }
   return false;
 }
@@ -426,35 +443,48 @@ function setSkippedRotations(list) {
   return clean;
 }
 
-// 第 k 次换座是否被跳过（假期 或 手动跳过）
+// 第 k 次换座是否被跳过（假期 或 手动跳过）。
+// baseMs = 学期开始日零点的时间戳，循环里复用同一个值，避免反复读 localStorage。
+function isSkippedAt(k, baseMs, skipSet) {
+  if (skipSet.has(k)) return true;
+  const t = baseMs + k * 7 * DAY_MS;
+  for (const h of HOLIDAY_RANGES) {
+    if (t >= h.from && t <= h.to) return true;
+  }
+  return false;
+}
+
+// 第 k 次换座是否被跳过（对外保留的版本，内部循环请用 isSkippedAt）
 function rotationSkipped(k, skipSet) {
   const set = skipSet || new Set(getSkippedRotations());
-  return set.has(k) || inHoliday(rotationDate(k));
+  return isSkippedAt(k, dayStart(getSemesterStart()).getTime(), set);
 }
 
 // 某日期属于第几套座位（0 起 = 第 1 周）；早于学期开始 → 0
 function weeksSinceStart(date) {
-  const start = dayStart(getSemesterStart());
-  const kMax = Math.floor((dayStart(date).getTime() - start.getTime()) / (7 * DAY_MS));
+  const baseMs = dayStart(getSemesterStart()).getTime();
+  const kMax = Math.floor((dayStart(date).getTime() - baseMs) / (7 * DAY_MS));
   if (kMax < 0) return 0;
   const skipSet = new Set(getSkippedRotations());
   let n = -1;
   for (let k = 0; k <= kMax; k++) {
-    if (!rotationSkipped(k, skipSet)) n++;
+    if (!isSkippedAt(k, baseMs, skipSet)) n++;
   }
   return Math.max(0, n);
 }
 
 // 第 n 套座位从哪天开始
 function weekStartDate(weekNum) {
+  if (weekNum < 0) return rotationDate(0);
+  const baseMs = dayStart(getSemesterStart()).getTime();
   const skipSet = new Set(getSkippedRotations());
   let n = -1;
   for (let k = 0; k < 520; k++) {
-    if (rotationSkipped(k, skipSet)) continue;
+    if (isSkippedAt(k, baseMs, skipSet)) continue;
     n++;
-    if (n === weekNum) return rotationDate(k);
+    if (n === weekNum) return new Date(baseMs + k * 7 * DAY_MS);
   }
-  return rotationDate(0);
+  return new Date(baseMs);
 }
 
 function formatDate(date) {

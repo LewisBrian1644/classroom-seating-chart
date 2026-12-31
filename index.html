@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
 <title>班级座位表</title>
 <script src="shared.js"></script>
 <script src="sync.js"></script>
@@ -41,7 +42,6 @@ body { font-family: var(--font-sans); background: var(--color-bg); color: var(--
 .btn:hover { background: #f8f7f4; border-color: #c5bfb2; }
 .btn.primary { background: var(--color-accent); color: #fff; border-color: var(--color-accent); }
 .btn.primary:hover { background: var(--color-accent-hover); }
-.btn.active { background: var(--color-accent); color: #fff; border-color: var(--color-accent); }
 
 .week-display { padding: 8px 14px; background: #f8f7f4; border-radius: 8px; font-weight: 600; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
 .date-input { padding: 8px 12px; border: 1px solid var(--color-border); border-radius: 8px; font-size: 0.9rem; font-family: inherit; background: var(--color-surface); color: var(--color-text); outline: none; }
@@ -51,7 +51,6 @@ body { font-family: var(--font-sans); background: var(--color-bg); color: var(--
 .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; }
 .badge.fixed { background: #fde8d0; color: #8b5e2f; }
 .badge.alone { background: #dce8f5; color: #3e6080; }
-.badge.special { background: #fde2e2; color: #a04040; }
 
 .classroom { display: flex; flex-direction: column; background: var(--color-surface); border-radius: 14px; box-shadow: var(--shadow-md); overflow: hidden; }
 .blackboard { display: flex; align-items: center; justify-content: center; padding: 14px; background: var(--color-blackboard); color: #e8e0c8; font-size: 1.1rem; font-weight: 600; letter-spacing: 0.25em; }
@@ -81,6 +80,8 @@ body { font-family: var(--font-sans); background: var(--color-bg); color: var(--
 .legend { display: flex; flex-wrap: wrap; gap: 14px; padding: 12px 18px; font-size: 0.8rem; color: var(--color-text-secondary); }
 .legend-item { display: flex; align-items: center; gap: 6px; }
 .legend-dot { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.12); }
+.legend-dot.special { background: rgba(190,70,70,0.16); border-color: rgba(190,70,70,0.35); }
+.legend-dot.alone { background: rgba(60,100,140,0.15); border-color: rgba(60,100,140,0.35); }
 
 .footer { text-align: center; font-size: 0.75rem; color: #bbb; padding-top: 6px; }
 .footer a { color: #999; }
@@ -135,7 +136,11 @@ body { font-family: var(--font-sans); background: var(--color-bg); color: var(--
       <div class="grid-wrapper"><div class="seat-grid" id="seatGrid"></div></div>
       <div class="side-label">门</div>
     </div>
-    <div class="legend" id="legend"></div>
+    <div class="legend" id="legend">
+      <span class="legend-item"><span class="legend-dot special"></span>靠窗特殊桌（不排窗边）</span>
+      <span class="legend-item"><span class="legend-dot alone"></span>单人桌</span>
+      <span class="legend-item">📌 固定不动</span>
+    </div>
   </div>
 
   <div class="farewell" id="farewell" hidden>
@@ -238,6 +243,7 @@ async function init() {
     document.getElementById('datePicker').value = formatDate(now); // 让日期框显示“今天”，点击有可见反馈
   });
   document.getElementById('datePicker').addEventListener('change', (e) => {
+    if (!e.target.value) return; // 清空日期框时不跳转
     const d = new Date(e.target.value + 'T00:00:00');
     goToWeek(Math.max(0, weeksSinceStart(d)));
   });

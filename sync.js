@@ -28,7 +28,11 @@ async function syncLoad() {
 async function syncPush() {
   try {
     const payload = {};
-    for (const k of SYNC_KEYS) payload[k] = localStorage.getItem(k);
+    // 只发本地确实有值的键；服务端会与云端现有数据合并，不会把别的键抹掉
+    for (const k of SYNC_KEYS) {
+      const v = localStorage.getItem(k);
+      if (v != null) payload[k] = v;
+    }
     const res = await fetch(SYNC_API, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },

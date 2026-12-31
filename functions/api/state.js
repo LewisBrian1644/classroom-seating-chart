@@ -11,7 +11,10 @@ const KEYS = ['seat-semester-start', 'seat-initial', 'seat-data-version'];
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
   });
 }
 
@@ -33,8 +36,17 @@ export async function onRequestPut(context) {
     for (const k of KEYS) {
       if (body[k] != null) clean[k] = String(body[k]);
     }
-    await context.env.SEATS.put('state', JSON.stringify(clean));
-    return json({ ok: true });
+
+    // 与云端现有数据合并（只更新本次带来的键）。
+    // 旧版是整体覆盖：某个设备没加载完整就保存时，会把其它键一起抹掉。
+    const raw = await context.env.SEATS.get('state');
+    let current = {};
+    if (raw) {
+      try { current = JSON.parse(raw) || {}; } catch (e) { current = {}; }
+    }
+    const next = Object.assign({}, current, clean);
+    await context.env.SEATS.put('state', JSON.stringify(next));
+    return json({ ok: true, updated: Object.keys(clean) });
   } catch (e) {
     return json({ error: 'write failed' }, 500);
   }
